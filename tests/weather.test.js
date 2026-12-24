@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { condition } from '../src/conditions.js';
 import { forecastUrl, searchUrl, forecastFrom, placesFrom, hourAt, dayAt } from '../src/forecast.js';
-import { unitsOf, regionUnits, temperature, relative, dayName } from '../src/units.js';
+import { unitsOf, regionUnits, temperature, dayName } from '../src/units.js';
 
 const HOUR = 3600_000;
 const T0 = Date.UTC(2026, 9, 25, 0, 0) / 1000; // the place's midnight (UTC here), in Open-Meteo's seconds
@@ -81,7 +81,5 @@ test('units: your region\'s unless chosen; each as you read it', () => {
   assert.equal(temperature(20, us), '68°');
   assert.equal(temperature(20, us, { unit: true }), '68°F');
   assert.equal(temperature(null, metric), '–');
-  assert.equal(relative(Date.now() + 3 * HOUR), 'in 3 h');
-  assert.equal(relative(Date.now() - 6 * 60_000), '6 min ago');
   assert.equal(dayName(2, 1, T0 * 1000, { timezone: 'Europe/London' }), 'Tomorrow');
 });

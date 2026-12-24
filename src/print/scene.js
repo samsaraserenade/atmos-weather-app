@@ -393,15 +393,17 @@ export function createDay(
     bars: Math.min(24, hours.length),
     sunrise,
     sunset,
+    // The hours before this day, so what drifts goes on over midnight.
+    from: options.from ?? 0,
     temp,
     levels: levelsAt,
-    // A couple of hours of snow whiten everything, and it stays for the day.
+    // A couple of hours of snow whiten everything, and it stays for the day. Yesterday's goes by the morning.
     settled: (h) => {
       let sum = 0
       levels.forEach((l, i) => {
         if (l.snow && i <= h) sum += l.snow * (i === 0 ? 1.5 : Math.min(1, h - i))
       })
-      return clamp(sum / 1.5, 0, 1)
+      return Math.max(clamp(sum / 1.5, 0, 1), (options.snowed ?? 0) * (1 - smooth(1, 6, h)))
     },
     solar,
     stops: createStops(levels, levelsAt, solar, warp(1, 0)),
@@ -1028,7 +1030,7 @@ export function createScene() {
             // Fog takes the far things first. The top stays dark enough to read the type on.
             if (murk > 0) {
               const deep = m === M.SKY ? 0.62 : m === M.FAR ? 0.86 : m === M.MID ? 0.66 : 0.3
-              const drifts = 0.72 + 0.5 * fbm((ux + h * 5) / 16, uy / 5)
+              const drifts = 0.72 + 0.5 * fbm((ux + (day.from + h) * 5) / 16, uy / 5)
               o = lerp(o, mistTone, clamp(murk * deep * drifts * smooth(18, 46, uy), 0, 0.92))
             }
             if (flash > 0) o += flash * (m === M.SKY ? 0.9 : 0.35 + Math.max(0, -n) * 0.9)
@@ -1077,7 +1079,7 @@ export function createScene() {
             const bot0 = lerp(-18 - k * 4, k === 0 ? 45 : k === 1 ? 32 : 18, sto)
             const dark = k === 0 ? 1 : k === 1 ? 0.62 : 0.22
             const w = k === 0 ? 7.2 : k === 1 ? 10.5 : 14
-            const drift = h * (3 + k * 3)
+            const drift = (day.from + h) * (3 + k * 3)
             for (let x = 0; x < CW; x++) {
               const ux = across(x)
               const q = (ux + drift) / w + k * 1.7
@@ -1104,7 +1106,7 @@ export function createScene() {
               for (let x = 0; x < CW; x++) {
                 const i = y * CW + x
                 if ((mat[i]) !== M.SKY) continue
-                const q = Math.sin((across(x) + down(y) * 0.5 + h * 9) / 8.5)
+                const q = Math.sin((across(x) + down(y) * 0.5 + (day.from + h) * 9) / 8.5)
                 if (q > 0.1)
                   tone[i] =
                     (tone[i]) +
@@ -1183,7 +1185,7 @@ export function createScene() {
             const ux = across(x)
             const shore = Math.exp(-(((uy - 67) / 3.2) ** 2)) * 0.85
             const above = Math.exp(-(((uy - 60 - Math.sin(ux / 17) * 1.5) / 2) ** 2)) * 0.5
-            const n = 0.55 + 0.6 * fbm((ux + h * 5) / 12, uy / 2.5)
+            const n = 0.55 + 0.6 * fbm((ux + (day.from + h) * 5) / 12, uy / 2.5)
             const lie = (shore + above * smooth(90, 40, ux)) * n * mist
             tone[i] = lerp(tone[i], mistTone, clamp(lie, 0, 0.9))
           }

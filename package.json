@@ -1,6 +1,6 @@
 {
   "name": "weather",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "license": "SEE LICENSE IN README.md",
   "private": true,
   "type": "module",

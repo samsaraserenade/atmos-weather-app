@@ -8,12 +8,12 @@ import atmos from 'atmos-sdk';
 import { condition } from './src/conditions.js';
 import { dayAt, hourAt } from './src/forecast.js';
 import { HERE, PLACES_MAX, keptFor, placeFor, placesOf, shownKey, homeKey } from './src/settings.js';
-import { UNIT_CHOICES, unitsOf, temperature, relative, toTemperature } from './src/units.js';
+import { UNIT_CHOICES, unitsOf, temperature, toTemperature } from './src/units.js';
 import { mountCard } from './src/print/card.js';
 import { fromWeatherCode } from './src/print/scene.js';
 import { daysHtml } from './src/ui/rows.js';
 import { pixelIcon, pixelIconSize } from './src/ui/pixel-icons.js';
-import { ICONS } from './src/ui/icons.js';
+import { ICONS, MENU } from './src/ui/icons.js';
 
 const sheet = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./assets/panel.css', import.meta.url).href });
 document.head.append(sheet);
@@ -97,6 +97,9 @@ function render() {
     location: place.name,
     hourly: hours, sunrise: hourOf(daily.sunrise[day], daily.time[day]), sunset: hourOf(daily.sunset[day], daily.time[day]),
     unit: units.temperature === 'f' ? 'F' : 'C', clock: units.clock === '12' ? 12 : 24, hour: index - from,
+    // The days to go on to over midnight, the hours before this one, and whether it snowed in the last of them.
+    before: day > dayAt(daily, now), after: Number.isFinite(daily.max[day + 1]) && dayStart(forecast, day + 1) > from,
+    from: day * 24, snowed: hourly.code.slice(Math.max(0, from - 24), from).filter(code => fromWeatherCode(code).condition === 'snow').length > 1 ? 1 : 0,
   });
   const days = daysHtml(forecast, { now, chosen: day, zone, units });
   if (days !== daysShown) { daysEl.innerHTML = daysShown = days; fitDays(); }
@@ -113,10 +116,10 @@ new ResizeObserver(fitDays).observe(daysEl);
 // ── Picking a time ──────────────────────────────────────────────────────
 
 const card = mountCard($('.stage'), {
-  onHour(hour) {
+  onHour(hour, days) {
     const forecast = keptFor(state, placeKey())?.forecast;
     if (!forecast) return;
-    const day = pick?.day ?? dayAt(forecast.daily, Date.now()), index = dayStart(forecast, day) + hour;
+    const day = (pick?.day ?? dayAt(forecast.daily, Date.now())) + days, index = dayStart(forecast, day) + hour;
     pick = index === hourAt(forecast.hourly, Date.now()) ? null : { hour: index, day };
     render();
   },
@@ -263,29 +266,26 @@ document.addEventListener('contextmenu', event => {
   event.preventDefault();
   closePlaces();
   const { clientX: x, clientY: y } = event;
-  const labels = { temperature: 'Temperature', clock: 'Clock' };
-  // The place shown: yours (Atmos's location) and any you added; adding and removing them in the places list.
-  const places = [...(here ? [{ value: HERE, label: here.label || 'Your location' }] : []), ...placesOf(state).map(place => ({ value: place.id, label: place.name }))];
-  const key = placeKey(), kept = keptFor(state, key);
+  // The places to choose between, when there's more than one: yours (Atmos's location) and any you added.
+  const places = [...(here ? [[HERE, here.label || 'Your location']] : []), ...placesOf(state).map(place => [place.id, place.name])];
+  const key = placeKey(), error = keptFor(state, key)?.error;
   void atmos.contextMenu.open(x, y, [
-    { type: 'heading', label: 'Place' },
-    ...(places.length ? [{
-      type: 'select', id: 'place', label: 'Showing', value: placeKey() || '', options: places, closeOnChange: true,
-      run: value => { pick = null; void patch({ shown: value }); void atmos.call(SELF, 'refresh', value).catch(() => {}); },
-    }] : []),
-    { id: 'places', label: 'Add or remove places…', run: () => openPlaces(x, y) },
+    ...(places.length > 1 ? places.map(([id, label]) => ({
+      id: `place:${id}`, label, icon: MENU.place, checked: id === key,
+      run: () => { pick = null; void patch({ shown: id }); void atmos.call(SELF, 'refresh', id).catch(() => {}); },
+    })) : []),
+    { id: 'places', label: 'Add or remove places…', icon: MENU.places, run: () => openPlaces(x, y) },
     { type: 'separator' },
-    { type: 'heading', label: 'Units' },
-    ...Object.entries(UNIT_CHOICES).map(([key, choices]) => ({
-      type: 'select', id: key, label: labels[key], value: units[key], options: choices.map(([value, label]) => ({ value, label })),
-      run: value => patch({ units: { ...units, [key]: value } }),
-    })),
+    // Each offers the other one.
+    ...Object.entries(UNIT_CHOICES).map(([unit, choices]) => {
+      const [value, label] = choices.find(([value]) => value !== units[unit]);
+      return { id: unit, label: unit === 'clock' ? `${label} clock` : `Show ${label}`, icon: MENU[unit], run: () => patch({ units: { ...units, [unit]: value } }) };
+    }),
     { type: 'separator' },
-    { id: 'region', label: 'Your region’s units', run: () => patch({ units: null }) },
-    { type: 'separator' },
-    { type: 'heading', label: kept?.error || (kept ? `Weather by Open-Meteo, ${relative(kept.at)}` : 'Weather by Open-Meteo') },
-    ...(key ? [{ id: 'refresh', label: 'Refresh', run: () => void atmos.call(SELF, 'refresh', key, true).catch(() => {}) }] : []),
-    { id: 'art', label: 'Pixel art by Aaditya Chowdhury', run: () => window.open('https://chatcn.dev/docs/components/pixel-weather') },
+    ...(error ? [{ type: 'meta', label: error }] : []),
+    ...(key ? [{ id: 'refresh', label: 'Refresh', icon: MENU.refresh, run: () => void atmos.call(SELF, 'refresh', key, true).catch(() => {}) }] : []),
+    { id: 'forecast', label: 'Weather by Open-Meteo', icon: MENU.forecast, run: () => window.open('https://open-meteo.com/') },
+    { id: 'art', label: 'Art by Aaditya Chowdhury', icon: MENU.art, run: () => window.open('https://chatcn.dev/docs/components/pixel-weather') },
   ]);
 });
 

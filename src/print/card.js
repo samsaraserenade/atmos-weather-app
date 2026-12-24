@@ -6,7 +6,8 @@
 //
 //   const card = mountCard(stage, { onHour })   stage: an element; the picture fills it, any shape: the scene as wide as
 //                                               it is, its darkest ink running on under the hours (--card-foot: from where)
-//   card.set({ key, location, hourly, sunrise, sunset, unit, clock, hour })
+//   card.set({ location, hourly, sunrise, sunset, unit, clock, hour, from, snowed, before, after })
+//                                               before, after: there's a day to go on to over midnight
 //   card.destroy()
 import { K, LAND, conditionLabel, createDay, hourLabel, paletteAt } from './scene.js';
 
@@ -18,6 +19,8 @@ const css = c => `rgb(${c.join(' ')})`;
 const CARD = 276;
 /** Rows under the land, for the days, and the least they take in pixels while there's sky to spare. */
 const FOOT = 50, FOOT_PX = 118;
+/** The hours a pull across the whole window goes: with a finger, and with the mouse held still (as felt right by hand). */
+const REACH = 15, HELD = 8;
 /** The widest the scene is drawn. */
 const WIDEST = 900;
 
@@ -27,7 +30,7 @@ function spring(x, v, to, dt, k, c) {
   return [x + speed * dt, speed]
 }
 
-export function mountCard(stage, { onHour = () => {} } = {}) {
+export function mountCard(stage, { onHour = () => {} } = {}) { // onHour(hour, days): picked by hand, `days` past the day shown
   stage.insertAdjacentHTML('beforeend', `<canvas class="picture" aria-hidden="true"></canvas>
     <div class="card" role="slider" tabindex="0" aria-label="Hour of the day" aria-valuemin="0">
       <div class="card-words"><div class="card-line"><span class="card-place"></span> · <span class="card-hour"></span></div><div class="card-sky"></div></div><div class="card-temp"></div>
@@ -79,13 +82,28 @@ export function mountCard(stage, { onHour = () => {} } = {}) {
   }
 
   /** The hour on its springs, `now`; true while it's moving. */
+  /** The hours there are to go to: past midnight where there's a day. */
+  const low = () => (given.before ? -Infinity : 0), high = () => (given.after ? Infinity : day.bars - 1);
+
+  /** Over midnight: the hour goes on in the next day, or the one before. */
+  function turn() {
+    // Only on the way there: a glide ends a hair past its hour.
+    const by = s.h >= 24 && s.target >= 24 && given.after ? 1 : s.h < 0 && s.target < 0 && given.before ? -1 : 0;
+    if (!by) return;
+    s.h -= by * 24;
+    s.target -= by * 24;
+    from -= by * 24;
+    s.told = clamp(Math.round(s.target), 0, day.bars - 1);
+    onHour(s.told, by); // gives the card that day (set)
+  }
+
   function move(now) {
     owed += Math.min(0.06, Math.max(0, now - last) / 1000);
     last = now;
     const held = s.mode === 'drag';
     if (calmer.matches) {
       owed = 0;
-      s.h = clamp(s.target, 0, day.bars - 1);
+      s.h = clamp(s.target, low(), high());
       s.v = 0;
       if (!held) s.mode = 'rest';
       return false;
@@ -143,6 +161,7 @@ export function mountCard(stage, { onHour = () => {} } = {}) {
     frame = 0;
     if (gone || !day || !cell) return;
     const moving = move(now) || now - struck < 1100;
+    turn();
     draw(now);
     if (moving) frame = requestAnimationFrame(run);
     else if (!calmer.matches) timer = setTimeout(() => { frame = requestAnimationFrame(run); }, day.levels(clamp(s.h, 0, 23.999)).rain > 0.02 ? 34 : 75);
@@ -154,32 +173,48 @@ export function mountCard(stage, { onHour = () => {} } = {}) {
 
   /** Sends the hour somewhere: under the hand, or gliding there. */
   function travel(to, mode, byHand) {
-    s.target = mode === 'glide' ? clamp(Math.round(to), 0, day.bars - 1) : to;
+    s.target = mode === 'glide' ? clamp(Math.round(to), low(), high()) : to;
     s.mode = mode;
     const whole = clamp(Math.round(to), 0, day.bars - 1);
-    if (byHand && whole !== s.told) onHour(whole);
+    if (byHand && whole !== s.told) onHour(whole, 0);
     s.told = whole;
     wake();
   }
 
   // ── The hand ──
   let touch = null, holder = null;
-  // From wherever it's taken hold of: the window's width is a day.
-  let from = { x: 0, h: 0 };
+  // From wherever it's taken hold of: the window's width is REACH hours. A mouse is held where it is
+  // once it moves (pointer lock), so there's no edge to run into.
+  let from = 0, at = 0, moved = 0;
+  const locked = () => document.pointerLockElement === card;
   const under = event => {
-    const h = from.h + ((event.clientX - from.x) / card.clientWidth) * 24;
+    const by = locked() ? event.movementX : event.clientX - at;
+    at = event.clientX;
+    moved += Math.abs(by);
+    from += (by / card.clientWidth) * (locked() ? HELD : REACH);
+    if (moved > 3 && !asked && event.pointerType === 'mouse') lock();
     // Past either end it follows a quarter of the way.
-    return h < 0 ? h * 0.25 : h > day.bars - 1 ? day.bars - 1 + (h - day.bars + 1) * 0.25 : h;
+    return from < low() ? from * 0.25 : from > high() ? high() + (from - high()) * 0.25 : from;
   };
+  let asked = false;
+  async function lock() {
+    asked = true;
+    try { await card.requestPointerLock(); } catch { /* it drags to the edges, as a finger does */ }
+    if (holder === null && locked()) document.exitPointerLock();
+  }
   function grab(event) {
     touch = null;
     holder = event.pointerId;
-    from = { x: event.clientX, h: s.h };
+    from = s.h;
+    at = event.clientX;
+    moved = 0;
+    asked = false;
     card.setPointerCapture(event.pointerId);
     travel(under(event), 'drag', true);
   }
   function release() {
     touch = holder = null;
+    if (locked()) document.exitPointerLock();
     if (s.mode !== 'drag') return;
     travel(s.target, 'glide', true);
   }
@@ -200,9 +235,24 @@ export function mountCard(stage, { onHour = () => {} } = {}) {
     if (s.mode !== 'drag' || event.pointerId !== holder) return;
     travel(under(event), 'drag', true);
   });
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) card.addEventListener(name, letGo);
+  for (const name of ['pointerup', 'pointercancel']) card.addEventListener(name, letGo);
+  // Taken for the lock, the capture is lost without being let go of.
+  card.addEventListener('lostpointercapture', event => { if (!asked) letGo(event); });
+  const unlocked = () => { if (!locked()) release(); };
+  document.addEventListener('pointerlockchange', unlocked);
+  // The wheel: an hour a notch.
+  let rolled = 0;
+  card.addEventListener('wheel', event => {
+    if (!day || event.ctrlKey || s.mode === 'drag') return;
+    event.preventDefault();
+    rolled += event.deltaY + event.deltaX;
+    const by = Math.trunc(rolled / 60);
+    if (!by) return;
+    rolled = 0;
+    travel(s.target + Math.sign(by), 'glide', true);
+  }, { passive: false });
   card.addEventListener('keydown', event => {
-    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 3, PageDown: -3, Home: -24, End: 24 }[event.key];
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 3, PageDown: -3, Home: -s.target, End: day?.bars - 1 - s.target }[event.key];
     if (!by || !day) return;
     event.preventDefault();
     travel(s.target + by, 'glide', true);
@@ -213,11 +263,12 @@ export function mountCard(stage, { onHour = () => {} } = {}) {
   measure();
   return {
     set(next) {
-      const key = JSON.stringify([next.hourly, next.sunrise, next.sunset, next.unit]);
-      const first = !day;
+      const key = JSON.stringify([next.hourly, next.sunrise, next.sunset, next.unit, next.from, next.snowed]);
+      const fresh = !day;
       if (key !== given?.key) {
         day = createDay(next.hourly, next);
-        painter.postMessage({ hourly: next.hourly, options: { sunrise: next.sunrise, sunset: next.sunset, unit: next.unit } });
+        painter.postMessage({ hourly: next.hourly, options: { sunrise: next.sunrise, sunset: next.sunset, unit: next.unit, from: next.from, snowed: next.snowed } });
+        wanted = null; // a frame of the day before
         card.setAttribute('aria-valuemax', day.bars - 1);
         drawn = '';
       }
@@ -227,10 +278,10 @@ export function mountCard(stage, { onHour = () => {} } = {}) {
       }
       given = { ...next, key };
       placeEl.textContent = next.location;
-      if (first) { s.h = s.target = s.told = clamp(next.hour, 0, day.bars - 1); }
+      if (fresh) { s.h = s.target = s.told = clamp(next.hour, 0, day.bars - 1); }
       else if (s.mode !== 'drag' && Math.round(s.target) !== next.hour) travel(next.hour, 'glide', false);
       wake();
     },
-    destroy() { gone = true; cancelAnimationFrame(frame); clearTimeout(timer); observer.disconnect(); painter.terminate(); },
+    destroy() { gone = true; cancelAnimationFrame(frame); clearTimeout(timer); observer.disconnect(); document.removeEventListener('pointerlockchange', unlocked); painter.terminate(); },
   };
 }

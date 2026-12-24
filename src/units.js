@@ -54,13 +54,3 @@ export function dayName(index, today, time, zone) {
   if (index === today - 1) return 'Yesterday';
   return weekday(time, zone);
 }
-
-/** In 3 h, in 25 min, 2 h ago. */
-export function relative(time, now = Date.now()) {
-  if (!ok(time)) return DASH;
-  const minutes = Math.round((time - now) / 60000);
-  const size = Math.abs(minutes);
-  const words = size < 1 ? 'now' : size < 60 ? `${size} min` : size < 48 * 60 ? `${Math.round(size / 60)} h` : `${Math.round(size / 1440)} days`;
-  if (words === 'now') return 'just now';
-  return minutes > 0 ? `in ${words}` : `${words} ago`;
-}
