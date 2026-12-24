@@ -2,7 +2,7 @@
   "$schema": "./.atmos-sdk/extension.schema.json",
   "apiVersion": 4,
   "engines": { "atmos": ">=2.0.13" },
-  "version": "1.12.0",
+  "version": "1.12.1",
   "publisher": "atmos",
   "displayName": "Weather",
   "description": "Your weather as a small printed world: drag it through the day, and the light, the sky and every colour go with them. Pixel art by Aaditya Chowdhury.",
@@ -12,6 +12,7 @@
     "website": "https://chatcn.dev/docs/components/pixel-weather",
     "x": "https://x.com/AadiChowdhury7"
   },
+  "exports": {},
   "contributes": {
     "panel": { "label": "Weather", "icon": "icon.svg", "glass": true },
     "boot": { "entry": "boot.js" },
@@ -22,8 +23,5 @@
   "permissions": {
     "network": ["api.open-meteo.com", "geocoding-api.open-meteo.com"],
     "invokes": ["service:location"]
-  },
-  "dependencies": {
-    "location": { "version": "^1.0.0", "optional": true, "recommended": true }
   }
 }
