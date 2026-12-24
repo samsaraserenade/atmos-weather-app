@@ -10,7 +10,7 @@
 
 export const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 export const SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search';
-export const DAYS = 10;
+export const DAYS = 16;
 
 // What's asked for, and what each is kept as.
 const CURRENT = { temperature_2m: 'temperature', is_day: 'isDay', weather_code: 'code' };

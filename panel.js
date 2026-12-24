@@ -31,16 +31,13 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCod
 document.body.innerHTML = `
   <main class="weather" data-atmos-glass="panel">
     <section class="stage">
-      <header class="bar">
-        <button type="button" class="icon more" title="Place and units" aria-haspopup="menu">${ICONS.more}</button>
-      </header>
       <ol class="days" aria-label="Days"></ol>
     </section>
     <div class="empty" hidden></div>
   </main>`;
 
 const $ = (selector, from = document) => from.querySelector(selector);
-const moreBtn = $('.more'), daysEl = $('.days');
+const daysEl = $('.days');
 
 let state = await atmos.state.get();
 let here = await atmos.location.get().catch(() => null);
@@ -102,8 +99,16 @@ function render() {
     unit: units.temperature === 'f' ? 'F' : 'C', clock: units.clock === '12' ? 12 : 24, hour: index - from,
   });
   const days = daysHtml(forecast, { now, chosen: day, zone, units });
-  if (days !== daysShown) daysEl.innerHTML = daysShown = days;
+  if (days !== daysShown) { daysEl.innerHTML = daysShown = days; fitDays(); }
 }
+
+/** As many days as sit as close as the picture's own ten do: more in a wider window, never spread apart. */
+function fitDays() {
+  const cell = parseFloat(getComputedStyle(daysEl).getPropertyValue('--cell')) || 0;
+  const fit = Math.max(1, Math.round(daysEl.clientWidth / Math.max(26 * cell, 34)));
+  [...daysEl.children].forEach((day, i) => { day.hidden = i >= fit; });
+}
+new ResizeObserver(fitDays).observe(daysEl);
 
 // ── Picking a time ──────────────────────────────────────────────────────
 
@@ -149,19 +154,16 @@ function closePlaces() {
   popover = null;
 }
 
-function openPlaces() {
+/** The places list, its corner where the menu was (or the link that opened it), all of it in the window. */
+function openPlaces(x, y) {
   if (popover) { closePlaces(); return; }
   popover = document.createElement('div');
   popover.className = 'popover';
   popover.setAttribute('role', 'dialog');
   popover.setAttribute('aria-label', 'Places');
-  // Under ⋯, its right edge with the button's.
-  const box = moreBtn.getBoundingClientRect();
-  popover.style.top = `${box.bottom + 6}px`;
   popover.innerHTML = `<input type="search" class="find" placeholder="Add a place…" aria-label="Search for a place" maxlength="60">
     <ul class="place-list"></ul>`;
   document.body.append(popover);
-  popover.style.left = `${Math.max(10, box.right - popover.offsetWidth)}px`;
   const input = $('.find', popover), list = $('.place-list', popover);
   let results = [], searchAt = 0, timer = null;
 
@@ -238,33 +240,40 @@ function openPlaces() {
     if (event.key === 'ArrowUp') { event.preventDefault(); (element.previousElementSibling || input).focus(); }
   });
   show();
+  popover.style.left = `${Math.max(10, Math.min(x, innerWidth - popover.offsetWidth - 10))}px`;
+  const top = Math.max(10, Math.min(y, innerHeight - Math.max(popover.offsetHeight, 300) - 10)); // room for what a search finds
+  popover.style.top = `${top}px`;
+  popover.style.maxHeight = `${Math.min(440, innerHeight - top - 10)}px`;
   input.focus();
 }
 
 document.addEventListener('pointerdown', event => {
-  if (popover && !popover.contains(event.target) && !moreBtn.contains(event.target)) closePlaces();
+  if (popover && !popover.contains(event.target)) closePlaces();
 });
-document.addEventListener('keydown', event => { if (event.key === 'Escape' && popover) { closePlaces(); moreBtn.focus(); } });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && popover) closePlaces(); });
 document.addEventListener('click', event => {
-  if (event.target.closest('.add-place')) openPlaces();
+  if (event.target.closest('.add-place')) openPlaces(event.clientX, event.clientY);
   if (event.target.closest('.retry')) { const key = placeKey(); if (key) void atmos.call(SELF, 'refresh', key, true).catch(() => {}); }
 });
 
-// ── ⋯: the place, units, refresh, credits ─────────────────────────────────────
+// ── Right click: the place, units, refresh, credits ───────────────────────────
 
-moreBtn.addEventListener('click', event => {
-  const box = event.currentTarget.getBoundingClientRect();
+document.addEventListener('contextmenu', event => {
+  if (popover?.contains(event.target)) return;
+  event.preventDefault();
+  closePlaces();
+  const { clientX: x, clientY: y } = event;
   const labels = { temperature: 'Temperature', clock: 'Clock' };
   // The place shown: yours (Atmos's location) and any you added; adding and removing them in the places list.
   const places = [...(here ? [{ value: HERE, label: here.label || 'Your location' }] : []), ...placesOf(state).map(place => ({ value: place.id, label: place.name }))];
   const key = placeKey(), kept = keptFor(state, key);
-  void atmos.contextMenu.open(box.right - 4, box.bottom + 4, [
+  void atmos.contextMenu.open(x, y, [
     { type: 'heading', label: 'Place' },
     ...(places.length ? [{
       type: 'select', id: 'place', label: 'Showing', value: placeKey() || '', options: places, closeOnChange: true,
       run: value => { pick = null; void patch({ shown: value }); void atmos.call(SELF, 'refresh', value).catch(() => {}); },
     }] : []),
-    { id: 'places', label: 'Add or remove places…', run: () => openPlaces() },
+    { id: 'places', label: 'Add or remove places…', run: () => openPlaces(x, y) },
     { type: 'separator' },
     { type: 'heading', label: 'Units' },
     ...Object.entries(UNIT_CHOICES).map(([key, choices]) => ({

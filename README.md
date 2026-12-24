@@ -7,10 +7,10 @@ Your weather as a small printed world, for [Atmos](https://github.com/samsaraser
 **Pixel art by [Aaditya Chowdhury](https://x.com/AadiChowdhury7)**, from [chatcn](https://chatcn.dev/docs/components/pixel-weather).
 
 - Drag anywhere on the picture to move through the day
-- The next ten days are at the bottom: click one to see it
+- The days ahead are at the bottom: click one to see it
 - Double-click or press Esc to come back to now, or just leave it alone for a minute
 - Fills a window of any shape
-- Add places, and choose °C or °F, from the ⋯ menu
+- Add places, and choose °C or °F, with a right click
 
 Weather is sandboxed. It only talks to [Open-Meteo](https://open-meteo.com), for forecasts and for finding places.
 

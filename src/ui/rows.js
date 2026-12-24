@@ -13,7 +13,7 @@ export function daysHtml(forecast, { now, chosen = -1, zone, units }) {
   const today = dayAt(daily, now);
   if (today < 0) return '';
   return daily.time.map((time, d) => {
-    if (d < today) return '';
+    if (d < today || daily.max[d] === null) return ''; // the last may have no numbers yet
     const { text, icon } = condition(daily.code[d], true);
     return `<li><button type="button" class="day${d === chosen ? ' on' : ''}" data-day="${d}" title="${esc(`${dayName(d, today, time, zone)}: ${text}`)}">
       <span class="d-name">${esc(weekday(time, zone))}</span>${inkIcon(icon)}

@@ -26,6 +26,7 @@ function paint({ h, t, rainT, flash, bolt, invert }) {
   const light = lightAt(day.solar(h)), lx = X0 + light.x * K, ly = light.y * K + size.up, low = Math.min(1, (LAND * 1.4) / rows) * 1.1, reach = P.wave * 1.4, narrow = (138 * K) / CW;
   const whole = P.wave <= 0 ? P.a : P.wave >= 1 ? P.b : null;
   const a = P.a.map(v => pack(v)), b = P.b.map(v => pack(v)), plain = whole === P.a ? a : b;
+  a[0] = b[0] = pack(P.mix[0]); // the darkest fades instead: the ground under the days stays one colour
   const px = print.size(CW, rows);
   // Where the front has been only changes with the hour.
   const line = `${P.wave}|${lx}|${ly}`;

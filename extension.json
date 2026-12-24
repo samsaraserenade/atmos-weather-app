@@ -2,12 +2,12 @@
   "$schema": "./.atmos-sdk/extension.schema.json",
   "apiVersion": 4,
   "engines": { "atmos": ">=2.0.13" },
-  "version": "1.12.1",
+  "version": "1.13.0",
   "publisher": "atmos",
   "displayName": "Weather",
   "description": "Your weather as a small printed world: drag it through the day, and the light, the sky and every colour go with them. Pixel art by Aaditya Chowdhury.",
   "banner": "store/banner.png",
-  "about": "Drag anywhere on the picture to move through the day. The next ten days are at the bottom.\n\nPixel art by Aaditya Chowdhury (@AadiChowdhury7), from chatcn.dev, used with their go-ahead. The art is under the chatcn License: it is not open source, so please don't copy it out of Weather.\n\nForecasts by Open-Meteo.",
+  "about": "Drag anywhere on the picture to move through the day.\n\nPixel art by Aaditya Chowdhury (@AadiChowdhury7), from chatcn.dev, used with their go-ahead. The art is under the chatcn License: it is not open source, so please don't copy it out of Weather.\n\nForecasts by Open-Meteo.",
   "links": {
     "website": "https://chatcn.dev/docs/components/pixel-weather",
     "x": "https://x.com/AadiChowdhury7"

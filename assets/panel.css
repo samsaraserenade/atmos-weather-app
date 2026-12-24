@@ -13,39 +13,35 @@ svg { display: block; flex-shrink: 0; }
 
 /* ── The picture (src/print) fills the window; under it, in its darkest ink, the days ── */
 .stage { position: relative; height: 100%; overflow: hidden; background: var(--ink-0-px); color: var(--ink-3-px); }
-body.no-forecast .stage > :not(.bar) { visibility: hidden; }
+body.no-forecast .stage > * { visibility: hidden; }
 .picture { position: absolute; top: 0; pointer-events: none; }
 .card { position: absolute; inset: 0; outline: none; cursor: grab; user-select: none; touch-action: none; }
 .card:active { cursor: grabbing; }
-.card-words { position: absolute; left: calc(var(--cell) * 20); top: calc(var(--cell) * 14); max-width: calc(100% - var(--cell) * 116); }
-.card-temp { position: absolute; right: calc(var(--cell) * 20); top: calc(var(--cell) * 13); font-size: max(26px, calc(var(--cell) * 27)); font-weight: 300; line-height: 1; letter-spacing: -.04em; }
+.card-words { position: absolute; left: calc(var(--cell) * 11); top: calc(var(--cell) * 8); max-width: calc(100% - var(--cell) * 80); }
+.card-temp { position: absolute; right: calc(var(--cell) * 11); top: calc(var(--cell) * 8); font-size: max(24px, calc(var(--cell) * 23)); font-weight: 300; line-height: 1; letter-spacing: -.04em; }
 .card-words, .card-temp { pointer-events: none; text-shadow: 0 0 .18em var(--sky-px), 0 0 .18em var(--sky-px), 0 0 .18em var(--sky-px); }
 .card-temp { text-shadow: 0 0 .06em var(--sky-px), 0 0 .06em var(--sky-px); }
-.card-line { font-size: max(14px, calc(var(--cell) * 13.2)); line-height: 1.2; letter-spacing: -.012em; overflow-wrap: anywhere; }
+.card-line { font-size: max(14px, calc(var(--cell) * 11.2)); line-height: 1.2; letter-spacing: -.012em; overflow-wrap: anywhere; }
 .card-hour { white-space: nowrap; }
-.card-sky { margin-top: var(--cell); font-size: max(12px, calc(var(--cell) * 9.4)); line-height: 1.4; }
+.card-sky { margin-top: var(--cell); font-size: max(12px, calc(var(--cell) * 8)); line-height: 1.4; }
 
-.bar { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; justify-content: flex-end; align-items: center; gap: 2px; padding: 1px 3px; opacity: 0; transition: opacity .18s; pointer-events: none; }
-.bar > * { pointer-events: auto; }
-.stage:hover .bar, .bar:focus-within, body.no-forecast .bar { opacity: 1; }
 .icon { width: 24px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 .icon:hover { background: color-mix(in srgb, var(--ink-0-px) 45%, transparent); }
 
 .days {
-  position: absolute; z-index: 1; inset: var(--card-foot) calc(var(--cell) * 20) auto; height: min(100% - var(--card-foot), 240px); margin: 0; padding: 0; list-style: none; container-type: size; pointer-events: none;
-  display: flex; justify-content: space-between; align-items: center; font-size: clamp(11px, calc(var(--cell) * 5.6), 19px); font-variant-numeric: tabular-nums;
+  position: absolute; z-index: 1; inset: var(--card-foot) calc(var(--cell) * 6) auto; height: min(100% - var(--card-foot), 240px); margin: 0; padding: 0; list-style: none; container-type: size; pointer-events: none;
+  display: flex; justify-content: space-between; align-items: center; font-size: clamp(11px, calc(var(--cell) * 4.9), 17px); font-variant-numeric: tabular-nums;
 }
 /* The day shown at full strength, the others back a little. */
-.day { pointer-events: auto; width: calc(var(--cell) * 20); display: grid; justify-items: center; gap: 3px; padding: 4px 0; border: 0; background: none; line-height: 1.25; cursor: pointer; opacity: .62; transition: opacity .15s; }
+.day { pointer-events: auto; width: calc(var(--cell) * 19); display: grid; justify-items: center; gap: 3px; padding: 4px 0; border: 0; background: none; line-height: 1.25; cursor: pointer; opacity: .62; transition: opacity .15s; }
 .day:hover { opacity: .85; }
 .day.on { opacity: 1; }
 .day:focus-visible { outline: none; opacity: 1; }
 .day.on .d-name { color: inherit; font-weight: 600; }
 .d-name, .d-low { color: var(--ink-2-px); }
-/* No room for all of it: the lows go first, then the later days. */
+/* No room for all of it: the lows go first (and the later days: panel.js, fitDays). */
 @container (max-height: 104px) { .d-low { display: none; } }
 @container (max-height: 78px) { .day .px { display: none; } }
-@container (max-width: 340px) { .days li:nth-child(n + 8) { display: none; } }
 
 .empty { position: absolute; inset: 0; pointer-events: none; font-size: 13px; color: var(--ink-2); }
 .empty:not([hidden]) { display: grid; place-items: center; }
