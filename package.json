@@ -1,0 +1,13 @@
+{
+  "name": "weather",
+  "version": "1.12.0",
+  "license": "SEE LICENSE IN README.md",
+  "private": true,
+  "type": "module",
+  "description": "An Atmos extension. Atmos reads extension.json; this file is only for its tests.",
+  "scripts": {
+    "test": "node --import ./.atmos-sdk/testing/register.mjs --test",
+    "pack": "node .atmos-sdk/pack.cjs",
+    "deploy": "bash .atmos-sdk/deploy-dev.sh"
+  }
+}

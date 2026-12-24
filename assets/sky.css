@@ -1,0 +1,15 @@
+/* What Weather's app and widget share: the theme's colours as tokens, and
+   the pixel icons' colours (src/ui/pixel-icons.js), following the theme. */
+:root {
+  --ink: rgb(var(--ink-rgb));
+  --ink-2: rgba(var(--ink-rgb), .74);
+  --ink-3: rgba(var(--ink-rgb), .5);
+  --ink-4: rgba(var(--ink-rgb), .3);
+  --line: rgba(var(--ink-rgb), .08);
+  --fill: rgba(var(--ink-rgb), .05);
+  --fill-2: rgba(var(--ink-rgb), .09);
+  --rain-text: color-mix(in srgb, #6fa3ff 80%, var(--ink));
+  --bad: var(--color-negative, #f87171);
+}
+/* The pixel icons (src/ui/pixel-icons.js): a whole number of the screen's pixels a pixel of theirs (--px-icon). */
+.px { width: var(--px-icon, 24px); height: var(--px-icon, 24px); }
