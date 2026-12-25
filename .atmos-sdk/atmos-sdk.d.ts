@@ -1,5 +1,5 @@
 /**
- * Types for the Atmos SDK 1.15 (`import atmos from 'atmos-sdk'`).
+ * Types for the Atmos SDK (`import atmos from 'atmos-sdk'`).
  *
  * The SDK is what a framed extension uses to talk to Atmos; Atmos serves it
  * to every frame. These typings let an editor check and complete calls; point
@@ -45,46 +45,8 @@ export declare const extension: ExtensionInfo;
 
 // ── Surfaces ────────────────────────────────────────────────────────────────
 
-/** "effect" (SDK 1.12): the size of the screen, over your windows (contributes.effect, with "overlay"). */
-export type SurfaceType = 'panel' | 'settings' | 'boot' | 'effect';
-
-/** SDK 1.12: an app's window, as an effect hears of it: where it is, never whose. In the frame's pixels. */
-export interface EffectWindow {
-  /** The effects' own number for it, the same while it lives (follow it as it moves); never its address or name. */
-  readonly id: number;
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-/** SDK 1.12: what an effect hears of the screen (surface.onWindows). */
-export interface EffectScene {
-  /** False while the effect can't be seen (a fullscreen window, the screen locked): stop drawing until it's true. */
-  readonly shown: boolean;
-  /** The taskbar's top while it's on the screen, else null. */
-  readonly floor: number | null;
-  /** The shown workspace's number (null from an older Atmos): a window gone while it stayed the same was closed or minimised. */
-  readonly workspace: number | null;
-  /** The apps' windows on the shown workspace, bottom to top, title bars included. */
-  readonly windows: readonly EffectWindow[];
-}
-
-/** SDK 1.12: pixel art an effect puts on a window's top (surface.setWindowArt). */
-export interface WindowArt {
-  /** The window's id, from surface.onWindows. */
-  id: number;
-  /** Points a pixel is square, 1–8. */
-  scale: number;
-  /** In pixels, at most 1024; cut at the window's right edge. */
-  width: number;
-  /** In pixels, at most 32; height × scale at most 96 points. */
-  height: number;
-  /** Up to 16 colours, '#rrggbb' or '#rrggbbaa'. */
-  palette: string[];
-  /** width × height palette indices, rows top to bottom. */
-  pixels: Uint8Array | number[];
-}
+/** 'popup' (SDK 1.27): the page a taskbar slot opens. */
+export type SurfaceType = 'panel' | 'settings' | 'boot' | 'popup';
 
 export interface GlassRegion {
   x: number;
@@ -99,7 +61,7 @@ export interface GlassRegion {
 
 export interface Surface {
   readonly type: SurfaceType;
-  /** The panel or widget id. */
+  /** The panel's id. */
   readonly id: string;
   /** Where a panel is shown. A layout change recreates the frame, so this never changes. */
   readonly presentation: 'full' | 'tile' | 'window' | null;
@@ -116,15 +78,12 @@ export interface Surface {
    * function that stops.
    */
   trackGlass(): () => void;
+  /** @firstParty A panel with "titleBar": true, its window's title bar: the room Atmos's window buttons take at its top right. Null for any other. */
+  readonly windowControls?: { readonly width: number; readonly height: number } | null;
+  /** @firstParty The same panel: where its top row is empty, in frame pixels. Dragging there moves the window, a double-click maximises it. [] clears it. */
+  setDragRegions(regions: { x: number; y: number; width: number; height: number }[]): Promise<void>;
   /** @firstParty Boot frames: a key declared on the boot contribution ("keys") was pressed. */
   onKey(fn: (event: { code: string }) => void): Unsubscribe;
-  /** SDK 1.12. Effects: where the apps' windows are, now and as they change. */
-  onWindows(fn: (scene: EffectScene) => void): Unsubscribe;
-  /**
-   * SDK 1.12. Effects: pixel art on the windows' tops, drawn by Atmos with each window (it moves with it exactly).
-   * Replaces the last; [] clears it. Resolves whether Atmos draws it (false: draw it yourself).
-   */
-  setWindowArt(art: WindowArt[]): Promise<boolean>;
 }
 
 /** This frame's surface. */
@@ -181,41 +140,6 @@ export interface AppearanceApi {
 
 /** Theme. Frames are themed automatically; this is for drawing (canvas, charts). */
 export declare const appearance: AppearanceApi;
-
-// ── Inputs and outputs (SDK 1.13) ───────────────────────────────────────────
-
-/** A glass: how much of its colour shows (0–100), and its blur (0–60 px). */
-export interface GlassValue { opacity: number; blur: number; }
-/** A value along a wire: a number, a colour ('#rrggbb'), on or off, a choice's value, a glass; null for none. */
-export type BindingValue = number | string | boolean | GlassValue | null;
-
-/**
- * This extension's inputs and outputs on Settings' board, as extension.json declares them:
- *
- *   "contributes": {
- *     "inputs":  [{ "id": "accent", "type": "colour", "label": "Accent", "value": "#8edccd" },
- *                 { "id": "speed", "type": "number", "min": 0, "max": 10, "step": 0.5, "unit": "x", "value": 1 },
- *                 { "id": "background", "type": "glass" }],
- *     "outputs": [{ "id": "level", "type": "number", "label": "Level", "min": 0, "max": 100 }]
- *   }
- *
- * Types: "number" (min, max, step, unit: '', 'px', '%', 'deg', 's', 'ms', 'x'), "colour" (or "color"), "toggle",
- * "choice" (options: [{ value, label }], two to 32), "glass" (an input: unwired, the panels' glass). At most 16
- * inputs and 8 outputs. An input is its own value until you wire something into it; it also sets
- * --atmos-input-<id> on the frame's document (a colour's -rgb too; a glass's -opacity and -rgb). Requires
- * "settings.bindings" in "requires" to refuse older Atmos.
- */
-export interface BindingsApi {
-  /** Its inputs now: { id: value }. */
-  inputs(): Promise<Record<string, BindingValue>>;
-  /** All of its inputs, and the ids that changed, as any of them changes. */
-  onInputs(fn: (inputs: Record<string, BindingValue>, changed: string[]) => void): Unsubscribe;
-  /** One of its outputs given a value of its type (refused otherwise); whatever it's wired to follows. */
-  set(output: string, value: BindingValue): Promise<void>;
-}
-
-/** SDK 1.13: inputs and outputs on Settings' board. */
-export declare const bindings: BindingsApi;
 
 // ── Menus ───────────────────────────────────────────────────────────────────
 
@@ -278,6 +202,28 @@ export interface PanelApi {
   show(): Promise<void>;
 }
 export declare const panel: PanelApi;
+
+/** What a slot on the taskbar shows: plain text, one line each. */
+export interface TaskbarSlot {
+  /** At most 32 characters. */
+  text?: string | number;
+  /** A smaller line under it, at most 32. */
+  sub?: string | number;
+  /** Its tooltip, at most 200. */
+  title?: string;
+  /** SDK 1.27: a small picture right of the text, square: a png, jpeg or webp data: URL of at most 96 KB. */
+  image?: string | null;
+  /** SDK 1.27: drawn fainter: there, but resting (a paused song). */
+  dim?: boolean;
+}
+export interface TaskbarApi {
+  /** What your slot shows ("contributes.taskbar"), or null for nothing. The taskbar takes it at most four times a second. */
+  set(shows: TaskbarSlot | null): Promise<void>;
+  /** SDK 1.27: a click on it, with "click": true in "contributes.taskbar" (it then opens nothing). Listen in boot.js. */
+  onClick(fn: () => void): Unsubscribe;
+}
+/** SDK 1.26 */
+export declare const taskbar: TaskbarApi;
 
 // ── Other extensions ────────────────────────────────────────────────────────
 
@@ -423,7 +369,7 @@ export interface CommandOption {
   placeholder?: string;
 }
 /**
- * SDK 1.3: rev/ commands in Atmos's command bar (Ctrl+\). Declare each in
+ * SDK 1.3: rev/ commands in Atmos's command bar (Alt+\). Declare each in
  * extension.json "contributes.commands": [{ name, args?, about?, takesArgs?, suggests?, aliases? }].
  */
 export interface CommandsApi {
@@ -527,36 +473,6 @@ export interface FoldersApi {
 }
 /** SDK 1.20 */
 export declare const folders: FoldersApi;
-/** A piece of a message to the local model (SDK 1.21): text, or a picture. */
-export type AiPart = { type: 'text'; text: string } | { type: 'image'; data: Uint8Array; mediaType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' };
-/** A message to the local model (SDK 1.21). */
-export interface AiMessage { role: 'system' | 'user' | 'assistant'; content: string | AiPart[] }
-/** How an answer went: tokens written, how fast, and how long reading took. */
-export interface AiStats { readonly tokens: number; readonly perSecond: number; readonly promptMs: number; readonly promptTokens: number }
-/**
- * SDK 1.21: your local AI model, on this computer, for an extension
- * declaring "ai": true in extension.json "permissions". Nothing sent leaves
- * the computer but web searches, through a helper that refuses anything
- * private in them.
- */
-export interface AiApi {
-  status(): Promise<{ readonly ready: boolean; readonly starting?: boolean; readonly web?: boolean; readonly voice?: boolean }>;
-  /** The answer, whole; onToken gets each piece as it's written, onThinking its reasoning (think: true). */
-  chat(messages: AiMessage[], options?: {
-    onToken?: (text: string) => void; onThinking?: (text: string) => void; think?: boolean;
-    temperature?: number; maxTokens?: number; signal?: AbortSignal;
-  }): Promise<{ readonly text: string; readonly stats: AiStats | null; readonly stopped: boolean }>;
-  /** The web's results for a query, as text (titles, addresses, snippets). */
-  search(query: string, count?: number): Promise<string>;
-  /** A web page's text. */
-  read(url: string): Promise<string>;
-  /** The voices speak() can use. */
-  voices(): Promise<string[]>;
-  /** The text spoken, as audio (a WAV). */
-  speak(text: string, voice?: string): Promise<{ readonly type: string; readonly bytes: Uint8Array }>;
-}
-/** SDK 1.21 */
-export declare const ai: AiApi;
 /** SDK 1.22: what an action did, or why it didn't. */
 export interface ControlAnswer { readonly ok: boolean; readonly text: string }
 /** SDK 1.22 ("control": true): the harmless part of the launcher, run for you. */
@@ -585,6 +501,41 @@ export interface SaveTarget {
 }
 /** SDK 1.10 */
 export declare const files: FilesApi;
+
+/** Something playing on the computer (SDK 1.27). */
+export interface NowPlayingPlayer {
+  /** For control() and open(); lasts while the player does. */
+  readonly id: string;
+  /** What's playing it: "Spotify", "Firefox", "Music". */
+  readonly app: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  /** A small picture as a data: URL, or null. */
+  readonly cover: string | null;
+  readonly playing: boolean;
+  /** Seconds, as it was `at`. */
+  readonly position: number;
+  /** Seconds; 0 when it has no length (a stream). */
+  readonly duration: number;
+  readonly rate: number;
+  /** Date.now() when `position` was read. */
+  readonly at: number;
+  /** What control() can do now. */
+  readonly can: ReadonlyArray<'toggle' | 'next' | 'previous' | 'seek'>;
+}
+/** SDK 1.27 ("nowPlaying": true): what's playing in any app that shares it, and its controls. */
+export interface NowPlayingApi {
+  /** The one playing first. */
+  players(): Promise<NowPlayingPlayer[]>;
+  /** fn(players) now, and as they change. */
+  onChange(fn: (players: NowPlayingPlayer[]) => void): Unsubscribe;
+  control(id: string, action: 'toggle' | 'next' | 'previous'): Promise<boolean>;
+  control(id: string, action: 'seek', seconds: number): Promise<boolean>;
+  /** Its app's window, brought forward. */
+  open(id: string): Promise<boolean>;
+}
+export declare const nowPlaying: NowPlayingApi;
 
 /** A MIDI keyboard or controller (SDK 1.10). */
 export interface MidiInput {
@@ -814,6 +765,8 @@ export interface Atmos {
   readonly contextMenu: ContextMenuApi;
   readonly clipboard: ClipboardApi;
   readonly panel: PanelApi;
+  /** SDK 1.26 */
+  readonly taskbar: TaskbarApi;
   readonly invoke: typeof invoke;
   readonly listen: typeof listen;
   readonly call: typeof call;
@@ -830,14 +783,13 @@ export interface Atmos {
   /** SDK 1.9 (save: 1.10) */
   readonly files: FilesApi;
   readonly folders: FoldersApi;
-  /** SDK 1.21 */
-  readonly ai: AiApi;
   /** SDK 1.22 */
   readonly control: ControlApi;
+  /** SDK 1.27 */
+  readonly nowPlaying: NowPlayingApi;
   /** SDK 1.10 */
   readonly midi: MidiApi;
   /** SDK 1.13 */
-  readonly bindings: BindingsApi;
   /** @experimental */
   readonly notifications: NotificationsApi;
   /** @firstParty */

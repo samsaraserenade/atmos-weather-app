@@ -1,8 +1,8 @@
 {
   "$schema": "./.atmos-sdk/extension.schema.json",
   "apiVersion": 4,
-  "engines": { "atmos": ">=2.0.13" },
-  "version": "1.14.0",
+  "engines": { "atmos": ">=2.0.20" },
+  "version": "1.15.0",
   "publisher": "atmos",
   "displayName": "Weather",
   "description": "Your weather as a small printed world: drag it through the day, and the light, the sky and every colour go with them. Pixel art by Aaditya Chowdhury.",
@@ -16,6 +16,7 @@
   "contributes": {
     "panel": { "label": "Weather", "icon": "icon.svg", "glass": true },
     "boot": { "entry": "boot.js" },
+    "taskbar": { "label": "Weather" },
     "commands": [
       { "name": "weather", "args": "place", "about": "The weather now, here or somewhere else", "takesArgs": true, "suggests": true }
     ]

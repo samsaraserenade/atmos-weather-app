@@ -10,7 +10,8 @@
 import atmos from 'atmos-sdk';
 import { condition } from './src/conditions.js';
 import { forecastUrl, searchUrl, forecastFrom, placesFrom, dayAt } from './src/forecast.js';
-import { HERE, homeKey, keptFor, placeFor, placesOf } from './src/settings.js';
+import { HERE, homeKey, keptFor, placeFor, placesOf, shownKey } from './src/settings.js';
+import { slotFor } from './src/slot.js';
 import { unitsOf, temperature } from './src/units.js';
 
 const FRESH_MS = 15 * 60_000;
@@ -75,14 +76,21 @@ async function tick() {
   if (gone.length) await atmos.state.update(Object.fromEntries(gone.map(name => [name, null])));
 }
 
+/** The taskbar's slot (once it's turned on in Settings): the place the app shows, as it is now. */
+function showSlot() {
+  const place = placeFor(shownKey(state, here), state, here);
+  void atmos.taskbar.set(place && slotFor(keptFor(state, place.key), { place, units: unitsOf(state.units, navigator.language || 'en') })).catch(() => {});
+}
+
 let ticking = null;
-const soon = () => { ticking ??= tick().finally(() => { ticking = null; }); };
+const soon = () => { showSlot(); ticking ??= tick().finally(() => { ticking = null; showSlot(); }); };
 
 // Places added or removed in the app: fetched (or dropped) at once.
 atmos.state.onChange(next => {
   const before = JSON.stringify(placesOf(state));
   state = next || {};
   if (JSON.stringify(placesOf(state)) !== before) soon();
+  else showSlot();
 });
 // Your location changed in Atmos: its weather fetched again.
 atmos.location.onChange(next => { here = next; soon(); });

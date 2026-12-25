@@ -7,10 +7,10 @@
 import atmos from 'atmos-sdk';
 import { condition } from './src/conditions.js';
 import { dayAt, hourAt } from './src/forecast.js';
+import { dayStart, pictureDay } from './src/day.js';
 import { HERE, PLACES_MAX, keptFor, placeFor, placesOf, shownKey, homeKey } from './src/settings.js';
-import { UNIT_CHOICES, unitsOf, temperature, toTemperature } from './src/units.js';
+import { UNIT_CHOICES, unitsOf, temperature } from './src/units.js';
 import { mountCard } from './src/print/card.js';
-import { fromWeatherCode } from './src/print/scene.js';
 import { daysHtml } from './src/ui/rows.js';
 import { pixelIcon, pixelIconSize } from './src/ui/pixel-icons.js';
 import { ICONS, MENU } from './src/ui/icons.js';
@@ -54,12 +54,6 @@ async function patch(change) {
   await atmos.state.update(change);
 }
 
-/** The index of a day's first hour. */
-const dayStart = (forecast, day) => Math.max(0, hourAt(forecast.hourly, forecast.daily.time[day]));
-
-/** A moment as hours into its day. */
-const hourOf = (time, start) => (time === null ? undefined : (time - start) / HOUR);
-
 let daysShown = '';
 function render() {
   units = unitsOf(state.units, locale);
@@ -86,20 +80,14 @@ function render() {
   const at = live ? now : forecast.hourly.time[index];
   const day = live ? dayAt(forecast.daily, now) : pick.day;
 
-  // The day shown, midnight to midnight, as the card draws it; now as it is.
-  const { hourly, daily } = forecast;
-  const from = dayStart(forecast, day);
-  const hours = hourly.time.slice(from, from + 25).map((_, k) => {
-    const i = from + k, c = i === liveHour ? forecast.current : { temperature: hourly.temperature[i], code: hourly.code[i] };
-    return { temp: c.temperature === null ? null : toTemperature(c.temperature, units), ...fromWeatherCode(c.code) };
-  });
+  // The day shown, as the card draws it.
+  const from = dayStart(forecast, day), daily = forecast.daily;
   card.set({
     location: place.name,
-    hourly: hours, sunrise: hourOf(daily.sunrise[day], daily.time[day]), sunset: hourOf(daily.sunset[day], daily.time[day]),
-    unit: units.temperature === 'f' ? 'F' : 'C', clock: units.clock === '12' ? 12 : 24, hour: index - from,
-    // The days to go on to over midnight, the hours before this one, and whether it snowed in the last of them.
+    ...pictureDay(forecast, day, { place, units, now }),
+    clock: units.clock === '12' ? 12 : 24, hour: index - from,
+    // The days to go on to over midnight.
     before: day > dayAt(daily, now), after: Number.isFinite(daily.max[day + 1]) && dayStart(forecast, day + 1) > from,
-    from: day * 24, snowed: hourly.code.slice(Math.max(0, from - 24), from).filter(code => fromWeatherCode(code).condition === 'snow').length > 1 ? 1 : 0,
   });
   const days = daysHtml(forecast, { now, chosen: day, zone, units });
   if (days !== daysShown) { daysEl.innerHTML = daysShown = days; fitDays(); }

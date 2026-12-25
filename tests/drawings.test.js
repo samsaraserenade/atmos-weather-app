@@ -4,6 +4,7 @@ import { daysHtml } from '../src/ui/rows.js';
 import { createDay, createScene, paletteAt, widen, CW, SH } from '../src/print/scene.js';
 import { inkIcon, pixelIcon, pixelIconSize, iconGrid, colourOf, ICON_NAMES, GRID } from '../src/ui/pixel-icons.js';
 import { forecastFrom } from '../src/forecast.js';
+import { moonAngle } from '../src/moon.js';
 import { regionUnits } from '../src/units.js';
 
 const DAY = Date.UTC(2026, 9, 25);
@@ -57,6 +58,24 @@ test('the picture: any width, every cell an ink; the light of the hour; the same
     // The land runs to both edges: no empty column.
     for (const x of [0, cells - 1]) assert.ok(new Set(Array.from({ length: SH }, (_, y) => noon[y * cells + x])).size > 2, `${cells}: column ${x}`);
   }
+});
+
+test('the moon: full and new when they really are; the picture\'s as lit as it is, from the other side in the south', () => {
+  const off = (time, angle) => Math.abs(((moonAngle(Date.parse(time)) - angle + 540) % 360) - 180);
+  for (const time of ['2024-04-08T18:21Z', '2026-08-12T17:37Z']) assert.ok(off(time, 0) < 1, `new: ${time}`);
+  for (const time of ['2025-03-14T06:55Z', '2026-08-28T04:18Z']) assert.ok(off(time, 180) < 1, `full: ${time}`);
+  widen(276, 0);
+  const hours = Array.from({ length: 25 }, () => ({ temp: 5, condition: 'clear' }));
+  const night = options => {
+    const day = createDay(hours, { sunrise: 8, sunset: 16, ...options }), { idx, render } = createScene();
+    render(day, paletteAt(day, 22.5), { h: 22.5, t: 0, rainT: 0, flash: 0, bolt: false });
+    return idx.slice(0, CW * SH);
+  };
+  const bright = (picture, from = 0, to = CW) => picture.filter((k, i) => k === 3 && i % CW >= from && i % CW < to).length;
+  const full = night({ moon: 170 }), half = night({ moon: 80 }), dark = night({ moon: 350 });
+  assert.ok(bright(full) > bright(half) && bright(half) > bright(dark), 'the fuller, the brighter');
+  assert.deepEqual(night({}), night({ moon: 180 - 22.5 * 0.508 }), 'a day that doesn\'t say: full');
+  assert.notDeepEqual(night({ moon: 80, south: true }), half);
 });
 
 test('pixel icons: drawn for Weather on a 16 grid, crisp, each its weather\'s colours, bluer at night but the moon; a pixel of theirs a whole number of the screen\'s; an unknown name a cloud', () => {

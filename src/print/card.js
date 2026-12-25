@@ -6,7 +6,7 @@
 //
 //   const card = mountCard(stage, { onHour })   stage: an element; the picture fills it, any shape: the scene as wide as
 //                                               it is, its darkest ink running on under the hours (--card-foot: from where)
-//   card.set({ location, hourly, sunrise, sunset, unit, clock, hour, from, snowed, before, after })
+//   card.set({ location, hourly, sunrise, sunset, unit, clock, hour, from, snowed, moon, south, before, after })
 //                                               before, after: there's a day to go on to over midnight
 //   card.destroy()
 import { K, LAND, conditionLabel, createDay, hourLabel, paletteAt } from './scene.js';
@@ -263,11 +263,11 @@ export function mountCard(stage, { onHour = () => {} } = {}) { // onHour(hour, d
   measure();
   return {
     set(next) {
-      const key = JSON.stringify([next.hourly, next.sunrise, next.sunset, next.unit, next.from, next.snowed]);
+      const key = JSON.stringify([next.hourly, next.sunrise, next.sunset, next.unit, next.from, next.snowed, next.moon, next.south]);
       const fresh = !day;
       if (key !== given?.key) {
         day = createDay(next.hourly, next);
-        painter.postMessage({ hourly: next.hourly, options: { sunrise: next.sunrise, sunset: next.sunset, unit: next.unit, from: next.from, snowed: next.snowed } });
+        painter.postMessage({ hourly: next.hourly, options: { sunrise: next.sunrise, sunset: next.sunset, unit: next.unit, from: next.from, snowed: next.snowed, moon: next.moon, south: next.south } });
         wanted = null; // a frame of the day before
         card.setAttribute('aria-valuemax', day.bars - 1);
         drawn = '';

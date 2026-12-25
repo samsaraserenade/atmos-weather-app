@@ -405,6 +405,9 @@ export function createDay(
       })
       return Math.max(clamp(sum / 1.5, 0, 1), (options.snowed ?? 0) * (1 - smooth(1, 6, h)))
     },
+    // The moon's angle from the sun (180: full), going on through the day; south: seen from the southern half.
+    moon: (h) => (options.moon ?? 180) + (options.moon === undefined ? 0 : h * 0.508),
+    south: !!options.south,
     solar,
     stops: createStops(levels, levelsAt, solar, warp(1, 0)),
   }
@@ -945,6 +948,15 @@ export function createScene() {
     const mlx = clamp((moon.x - 66) / 40, -1, 1)
     const sunR = 8.2 + (1 - clamp((58 - sun.y) / 34, 0, 1)) * 2.4
     const moonR = 7.45
+    // How much of it is lit, and from which side; its face rolls over as it crosses the sky, and hangs upside down in the south.
+    const angle = (((day.moon(h) % 360) + 360) % 360) * Math.PI / 180
+    const edge = Math.cos(angle)
+    const full = (1 - edge) / 2
+    const side = angle < Math.PI ? 1 : -1
+    const roll = ((moon.x - 51) / 37) * 0.7 + (day.south ? Math.PI : 0)
+    const rollX = Math.cos(roll)
+    const rollY = Math.sin(roll)
+    const shine = lerp(0.2, 1, full)
     const skyOn = (1 - sto) * (1 - murk * 0.8)
     const low = 1 - night * 0.62
     const dim = Math.max(night, smooth(18.3, 19, H))
@@ -988,16 +1000,21 @@ export function createScene() {
                   const dy = uy - moon.y
                   const d = Math.hypot(dx, dy)
                   if (d < moonR) {
+                    const fx = dx * rollX + dy * rollY
+                    const fy = dy * rollX - dx * rollY
                     const sea =
-                      Math.hypot(dx + 2.2, dy + 1.8) < 2.3 ||
-                      Math.hypot(dx + 0.2, dy + 3) < 1.5 ||
-                      Math.hypot(dx - 2.6, dy - 1.6) < 1.7 ||
-                      Math.hypot(dx - 1.6, dy + 3.6) < 1 ||
-                      Math.hypot(dx + 1.6, dy - 3.6) < 0.9 ||
-                      Math.hypot(dx - 4.6, dy + 1.4) < 0.7
-                    const face = sea ? 2.05 + (fbm(dx + 20, dy + 20) - 0.5) * 0.7 : 3.2
-                    o = lerp(o, face, smooth(0.15, 0.7, night))
-                  } else o += Math.exp(-(d - moonR) / 8) * 0.95 * night
+                      Math.hypot(fx + 2.2, fy + 1.8) < 2.3 ||
+                      Math.hypot(fx + 0.2, fy + 3) < 1.5 ||
+                      Math.hypot(fx - 2.6, fy - 1.6) < 1.7 ||
+                      Math.hypot(fx - 1.6, fy + 3.6) < 1 ||
+                      Math.hypot(fx + 1.6, fy - 3.6) < 0.9 ||
+                      Math.hypot(fx - 4.6, fy + 1.4) < 0.7
+                    const face = sea ? 2.05 + (fbm(fx + 20, fy + 20) - 0.5) * 0.7 : 3.2
+                    const along = (fx * side) / moonR
+                    const beside = fy / moonR
+                    const bright = clamp((along - edge * Math.sqrt(Math.max(0, 1 - beside * beside))) * moonR * K + 0.5, 0, 1)
+                    o = lerp(o, lerp(o + 0.3, face, bright), smooth(0.15, 0.7, night))
+                  } else o += Math.exp(-(d - moonR) / 8) * 0.95 * night * shine
                 }
               }
             } else if (m === M.FAR) {
@@ -1194,7 +1211,7 @@ export function createScene() {
       // The lake.
       const bySun = sun.up && daylight > 0.3
       const lightX = bySun ? sun.x : moon.x
-      const lightK = bySun ? daylight * skyOn * glitter : moon.up ? night * 0.95 * (1 - sto) : 0
+      const lightK = bySun ? daylight * skyOn * glitter : moon.up ? night * 0.95 * (1 - sto) * shine : 0
       for (let y = WATER; y < SH; y++) {
         const n = y - WATER // rows of cells
         const d = n / K
